@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Save More Tomorrow — A Behavioral Savings Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F4F6F2;
+    --paper-2:#FBFCFA;
+    --ink:#16221E;
+    --ink-soft:#465049;
+    --line:#D8DDD5;
+    --grow:#137A52;        /* the escalating saver — hero */
+    --grow-soft:#3FA47B;
+    --flat:#9AA49C;        /* the flat saver — muted */
+    --gap:#D9982B;         /* the money the nudge created */
+    --gap-soft:#F0C878;
+    --shadow:0 1px 2px rgba(22,34,30,.06), 0 8px 28px rgba(22,34,30,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:"Inter",system-ui,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    line-height:1.55;
+    padding:clamp(20px,4vw,56px) clamp(16px,4vw,40px) 48px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  /* ---- Hero ---- */
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--grow);font-weight:500;margin-bottom:18px;
+  }
+  h1{
+    font-family:"Spectral",serif;
+    font-weight:500;
+    font-size:clamp(30px,5.4vw,52px);
+    line-height:1.08;letter-spacing:-.01em;
+    max-width:16ch;margin-bottom:18px;
+  }
+  h1 em{font-style:italic;color:var(--grow)}
+  .lede{
+    font-size:clamp(15px,1.7vw,18px);
+    color:var(--ink-soft);max-width:60ch;
+  }
+
+  /* ---- App ---- */
+  .app{
+    display:grid;
+    grid-template-columns:300px 1fr;
+    gap:22px;
+    margin-top:clamp(28px,5vw,46px);
+    align-items:start;
+  }
+  .panel{
+    background:var(--paper-2);
+    border:1px solid var(--line);
+    border-radius:14px;
+    box-shadow:var(--shadow);
+  }
+  .controls{padding:22px 22px 8px}
+  .controls h2{
+    font-family:"IBM Plex Mono",monospace;
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--ink-soft);font-weight:500;margin-bottom:18px;
+  }
+  .ctrl{margin-bottom:20px}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .ctrl label{font-size:13.5px;font-weight:500;color:var(--ink)}
+  .ctrl .val{
+    font-family:"IBM Plex Mono",monospace;font-size:13.5px;font-weight:500;
+    color:var(--grow);
+  }
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;
+    width:100%;height:4px;border-radius:4px;
+    background:var(--line);outline:none;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;
+    width:18px;height:18px;border-radius:50%;
+    background:var(--paper-2);border:2px solid var(--grow);
+    box-shadow:0 1px 4px rgba(22,34,30,.2);cursor:pointer;
+    transition:transform .12s ease;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
+  input[type=range]::-moz-range-thumb{
+    width:18px;height:18px;border-radius:50%;
+    background:var(--paper-2);border:2px solid var(--grow);cursor:pointer;
+  }
+  .hint{font-size:11.5px;color:var(--ink-soft);margin-top:6px;line-height:1.4}
+
+  /* ---- Stage ---- */
+  .stage{padding:24px 26px 22px;min-width:0}
+  .result-row{
+    display:flex;flex-wrap:wrap;gap:8px 28px;align-items:flex-end;
+    margin-bottom:6px;
+  }
+  .headline-num{
+    font-family:"Spectral",serif;font-weight:600;
+    font-size:clamp(30px,5vw,46px);line-height:1;color:var(--gap);
+    letter-spacing:-.02em;
+  }
+  .headline-label{font-size:14px;color:var(--ink-soft);max-width:32ch;padding-bottom:4px}
+  .headline-label strong{color:var(--ink);font-weight:600}
+
+  .chart-holder{margin-top:14px;position:relative}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:14px;font-size:12.5px}
+  .legend span{display:inline-flex;align-items:center;gap:7px;color:var(--ink-soft)}
+  .dot{width:11px;height:11px;border-radius:3px;flex:none}
+  .dot.grow{background:var(--grow)}
+  .dot.flat{background:var(--flat)}
+  .dot.gap{background:var(--gap-soft)}
+
+  .breakdown{
+    display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px;
+    border-top:1px solid var(--line);padding-top:18px;
+  }
+  .stat .k{font-size:11.5px;color:var(--ink-soft);font-family:"IBM Plex Mono",monospace;letter-spacing:.04em;margin-bottom:4px}
+  .stat .v{font-family:"IBM Plex Mono",monospace;font-size:18px;font-weight:500;color:var(--ink)}
+  .stat .v.grow{color:var(--grow)}
+
+  /* ---- Footer notes ---- */
+  .notes{
+    max-width:62ch;margin:34px auto 0;font-size:13px;color:var(--ink-soft);
+    line-height:1.6;border-top:1px solid var(--line);padding-top:20px;
+  }
+  .notes h3{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--ink);font-weight:500;margin-bottom:8px;
+  }
+  .notes p{margin-bottom:10px}
+  .byline{
+    margin-top:24px;font-family:"IBM Plex Mono",monospace;font-size:12px;
+    color:var(--ink-soft);letter-spacing:.02em;
+  }
+  .byline b{color:var(--ink);font-weight:600}
+
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr}
+    .breakdown{grid-template-columns:1fr 1fr}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Behavioral Finance · A Choice Architecture Tool</div>
+  <h1>You won't save more today.<br>But you'll save more <em>tomorrow.</em></h1>
+  <p class="lede">Richard Thaler's "Save More Tomorrow" nudge asks people to commit future raises — not today's paycheck — to retirement. No willpower, no felt pay cut. Move the sliders and watch the gap that one design choice opens up.</p>
+
+  <div class="app">
+    <!-- Controls -->
+    <div class="panel controls">
+      <h2>The saver</h2>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="salary">Starting salary</label><span class="val" id="salaryV"></span></div>
+        <input type="range" id="salary" min="35000" max="200000" step="5000" value="60000">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="rate">Starting savings rate</label><span class="val" id="rateV"></span></div>
+        <input type="range" id="rate" min="1" max="12" step="0.5" value="3">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="esc">Escalate per raise</label><span class="val" id="escV"></span></div>
+        <input type="range" id="esc" min="0" max="4" step="0.5" value="2">
+        <div class="hint">Each year the saver gets a raise, their rate climbs by this much — funded by the raise, so take-home never drops.</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="cap">Cap savings rate at</label><span class="val" id="capV"></span></div>
+        <input type="range" id="cap" min="6" max="20" step="1" value="15">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="raise">Annual raise</label><span class="val" id="raiseV"></span></div>
+        <input type="range" id="raise" min="1" max="6" step="0.5" value="3">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="ret">Expected return</label><span class="val" id="retV"></span></div>
+        <input type="range" id="ret" min="3" max="9" step="0.5" value="6">
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label for="years">Years invested</label><span class="val" id="yearsV"></span></div>
+        <input type="range" id="years" min="10" max="45" step="1" value="35">
+      </div>
+    </div>
+
+    <!-- Stage -->
+    <div class="panel stage">
+      <div class="result-row">
+        <div class="headline-num" id="gapNum">$0</div>
+        <div class="headline-label">extra at retirement from the <strong>auto‑escalation nudge</strong> alone — with no extra willpower.</div>
+      </div>
+
+      <div class="chart-holder">
+        <svg id="chart" viewBox="0 0 720 380" preserveAspectRatio="none" aria-label="Projected retirement balance over time"></svg>
+      </div>
+
+      <div class="legend">
+        <span><i class="dot grow"></i> Save More Tomorrow</span>
+        <span><i class="dot flat"></i> Flat saver (same rate forever)</span>
+        <span><i class="dot gap"></i> The nudge's contribution</span>
+      </div>
+
+      <div class="breakdown">
+        <div class="stat"><div class="k">FLAT SAVER ENDS WITH</div><div class="v" id="flatEnd">$0</div></div>
+        <div class="stat"><div class="k">SMaRT SAVER ENDS WITH</div><div class="v grow" id="smartEnd">$0</div></div>
+        <div class="stat"><div class="k">FINAL SAVINGS RATE</div><div class="v grow" id="finalRate">0%</div></div>
+        <div class="stat"><div class="k">% MORE AT RETIREMENT</div><div class="v" id="pctMore">0%</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <h3>How to read this</h3>
+    <p>Both savers earn the same salary, get the same raises, and earn the same return. The only difference is <em>behavioral</em>: the flat saver keeps their starting rate for life, while the Save More Tomorrow saver lets each raise nudge their rate a little higher until it caps. Same income, same market — a different default.</p>
+    <h3>Assumptions</h3>
+    <p>Annual compounding, contributions made each year on the current salary, escalation applied on each annual raise up to the cap. Returns and raises are held constant for illustration. This is an educational model, not financial advice, and real outcomes vary with markets, taxes, and contribution limits.</p>
+    <div class="byline">Built by <b>Dhairya</b> · Behavioral finance &amp; financial planning</div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const ids = ["salary","rate","esc","cap","raise","ret","years"];
+  const fmt0 = n => "$" + Math.round(n).toLocaleString("en-US");
+  const fmtK = n => {
+    if (n >= 1e6) return "$" + (n/1e6).toFixed(2).replace(/\.?0+$/,"") + "M";
+    if (n >= 1e3) return "$" + Math.round(n/1e3) + "k";
+    return "$" + Math.round(n);
+  };
+
+  function project(p){
+    const flat=[], smart=[];
+    let flatBal=0, smartBal=0, salary=p.salary, sRate=p.rate;
+    for(let y=1;y<=p.years;y++){
+      flatBal*=(1+p.ret); smartBal*=(1+p.ret);
+      flatBal+=salary*p.rate;
+      smartBal+=salary*sRate;
+      flat.push(flatBal); smart.push(smartBal);
+      salary*=(1+p.raise);
+      sRate=Math.min(sRate+p.esc, p.cap);
+    }
+    return {flat, smart, finalRate:sRate};
+  }
+
+  // build an SVG path (smooth-ish line) from data points
+  function linePath(data, x, y){
+    let d="";
+    data.forEach((v,i)=>{ d += (i===0?"M":"L") + x(i).toFixed(1) + " " + y(v).toFixed(1) + " "; });
+    return d.trim();
+  }
+
+  const W=720, H=380, padL=8, padR=8, padT=18, padB=26;
+
+  function render(){
+    const p = {
+      salary:+$("salary").value,
+      rate:(+$("rate").value)/100,
+      esc:(+$("esc").value)/100,
+      cap:(+$("cap").value)/100,
+      raise:(+$("raise").value)/100,
+      ret:(+$("ret").value)/100,
+      years:+$("years").value
+    };
+
+    // labels
+    $("salaryV").textContent = fmt0(p.salary);
+    $("rateV").textContent = (p.rate*100).toFixed(p.rate*100%1?1:0)+"%";
+    $("escV").textContent = "+"+(p.esc*100).toFixed(p.esc*100%1?1:0)+"%";
+    $("capV").textContent = (p.cap*100)+"%";
+    $("raiseV").textContent = (p.raise*100).toFixed(p.raise*100%1?1:0)+"%";
+    $("retV").textContent = (p.ret*100).toFixed(p.ret*100%1?1:0)+"%";
+    $("yearsV").textContent = p.years+" yrs";
+
+    const {flat, smart, finalRate} = project(p);
+    const n = flat.length;
+    const maxV = Math.max(smart[n-1], 1);
+    const gap = smart[n-1]-flat[n-1];
+
+    // results
+    $("gapNum").textContent = fmt0(gap);
+    $("flatEnd").textContent = fmt0(flat[n-1]);
+    $("smartEnd").textContent = fmt0(smart[n-1]);
+    $("finalRate").textContent = (finalRate*100).toFixed(finalRate*100%1?1:0)+"%";
+    $("pctMore").textContent = (flat[n-1]>0 ? Math.round(gap/flat[n-1]*100):0)+"%";
+
+    const x = i => padL + (i/(n-1))*(W-padL-padR);
+    const y = v => H-padB - (v/maxV)*(H-padT-padB);
+
+    // gridlines (4)
+    let grid="";
+    for(let g=1;g<=4;g++){
+      const gy = padT + (g/5)*(H-padT-padB);
+      const val = maxV*(1 - g/5);
+      grid += `<line x1="${padL}" y1="${gy.toFixed(1)}" x2="${W-padR}" y2="${gy.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>`;
+      grid += `<text x="${padL+2}" y="${(gy-5).toFixed(1)}" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--flat)">${fmtK(val)}</text>`;
+    }
+
+    // gap fill polygon: smart forward + flat backward
+    let gapD = "M"+x(0).toFixed(1)+" "+y(smart[0]).toFixed(1)+" ";
+    for(let i=1;i<n;i++) gapD += "L"+x(i).toFixed(1)+" "+y(smart[i]).toFixed(1)+" ";
+    for(let i=n-1;i>=0;i--) gapD += "L"+x(i).toFixed(1)+" "+y(flat[i]).toFixed(1)+" ";
+    gapD += "Z";
+
+    const flatD = linePath(flat, x, y);
+    const smartD = linePath(smart, x, y);
+
+    // year axis labels
+    const yearLabel = `
+      <text x="${x(0).toFixed(1)}" y="${H-6}" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--flat)">Year 1</text>
+      <text x="${x(n-1).toFixed(1)}" y="${H-6}" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--flat)">Year ${n}</text>`;
+
+    $("chart").innerHTML = `
+      <defs>
+        <linearGradient id="gapGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--gap)" stop-opacity="0.42"/>
+          <stop offset="100%" stop-color="var(--gap-soft)" stop-opacity="0.10"/>
+        </linearGradient>
+      </defs>
+      ${grid}
+      <path d="${gapD}" fill="url(#gapGrad)" stroke="none"/>
+      <path d="${flatD}" fill="none" stroke="var(--flat)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${smartD}" fill="none" stroke="var(--grow)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${x(n-1).toFixed(1)}" cy="${y(smart[n-1]).toFixed(1)}" r="4.5" fill="var(--grow)"/>
+      <circle cx="${x(n-1).toFixed(1)}" cy="${y(flat[n-1]).toFixed(1)}" r="4.5" fill="var(--flat)"/>
+      ${yearLabel}
+    `;
+  }
+
+  ids.forEach(id => $(id).addEventListener("input", render));
+  render();
+})();
+</script>
+</body>
+</html>
